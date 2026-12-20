@@ -1,0 +1,2 @@
+# Packages the app needs to run. Exact versions pinned (see decision D-18).
+mcp==2.4.0

@@ -1,0 +1,3 @@
+# Extra packages for development and testing only.
+-r requirements.txt
+pytest==9.2.0

@@ -1,0 +1,20 @@
+# Virtual environment (recreate with: python3 -m venv .venv)
+.venv/
+
+# Secrets: API keys live here, never in Git (decision D-15)
+.env
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated databases (rebuilt from the seed script)
+data/*.db
+
+# macOS
+.DS_Store
+
+# Personal build notes, kept on this machine only (decision D-21)
+building.md
+decision.md
