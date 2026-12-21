@@ -15,6 +15,7 @@ data/*.db
 
 # Step logs: they hold everything a guest typed (decision D-49)
 logs/
+evals/runs/
 
 # macOS
 .DS_Store
