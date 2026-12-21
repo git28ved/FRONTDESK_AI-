@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -35,6 +36,7 @@ from mcp import Client
 from .models import Model, ModelError, ModelReply, TemporaryModelError, ToolCall, Usage
 from .prompt import system_prompt
 from .settings import HotelSettings
+from .steplog import StepLog, cost_usd
 
 NEEDS_CONFIRMATION = {"create_booking", "cancel_booking"}
 CHARS_PER_TOKEN = 3  # deliberately low (English is nearer 4), so estimates err on the high side
@@ -75,18 +77,24 @@ def confirmation_question(tool: str, p: dict) -> str:
             f"Cancelling can't be undone. Shall I cancel this booking? (yes/no)")
 
 
+def _since(started: float) -> float:
+    return round(time.perf_counter() - started, 3)
+
+
 class Agent:
     """One conversation with one guest. Make a new Agent for each conversation."""
 
     def __init__(self, model: Model, tools: Client, settings: HotelSettings,
                  now: Callable[[], datetime] = datetime.now, limits: Limits = Limits(),
-                 sleep: Callable[[float], Awaitable[None]] = asyncio.sleep):
+                 sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                 log: StepLog | None = None):
         self.model = model
         self.tools = tools  # a connected MCP client: the agent's only way to reach the hotel
         self.settings = settings
         self.now = now
         self.limits = limits
         self.sleep = sleep
+        self.log = log or StepLog()  # in memory only, unless given one with a file
         self.messages: list[dict[str, Any]] = []
         self.tokens_used = 0
         self.closed = False
@@ -98,6 +106,7 @@ class Agent:
 
     async def send(self, text: str) -> AgentReply:
         """Handle one guest message and return what to say back."""
+        self.log.add("guest", text=text)
         if self.closed:
             return self._answer("This conversation has been passed to our front desk, who will contact you.",
                                 "closed", 0)
@@ -193,9 +202,18 @@ class Agent:
 
     async def _ask_model(self, system: str, tools: list[dict]) -> ModelReply:
         for attempt in range(self.limits.max_retries + 1):
+            started = time.perf_counter()
             try:
-                return await self.model.reply(system, self.messages, tools, self.limits.max_reply_tokens)
-            except TemporaryModelError as e:
+                reply = await self.model.reply(system, self.messages, tools, self.limits.max_reply_tokens)
+                self.log.add("model", model=reply.model, input_tokens=reply.usage.input_tokens,
+                             output_tokens=reply.usage.output_tokens, cost_usd=cost_usd(reply.model, reply.usage),
+                             seconds=_since(started), text=reply.text,
+                             tool_calls=[{"name": c.name, "arguments": c.arguments} for c in reply.tool_calls])
+                return reply
+            except ModelError as e:
+                self.log.add("model_error", error=f"{type(e).__name__}: {e}", seconds=_since(started))
+                if not isinstance(e, TemporaryModelError):
+                    raise
                 wait = max(2 ** attempt, e.retry_after or 0)  # 1 s, then 2 s, or longer if asked to
                 if attempt == self.limits.max_retries or wait > self.limits.max_wait_seconds:
                     raise
@@ -205,11 +223,14 @@ class Agent:
     async def _run_tool(self, call: ToolCall) -> dict[str, Any]:
         """Run one tool. Only a busy database is retried: nothing was changed then."""
         for attempt in range(self.limits.max_retries + 1):
+            started = time.perf_counter()
             response = await self.tools.call_tool(call.name, call.arguments)
             if response.is_error:  # wrong inputs, an unknown tool, or a fault on our side
                 message = response.content[0].text if response.content else "The tool failed."
-                return {"ok": False, "error": "tool_error", "message": message}
-            result = response.structured_content
+                result = {"ok": False, "error": "tool_error", "message": message}
+            else:
+                result = response.structured_content
+            self.log.add("tool", name=call.name, arguments=call.arguments, result=result, seconds=_since(started))
             if result.get("error") != "temporarily_unavailable" or attempt == self.limits.max_retries:
                 break
             await self.sleep(2 ** attempt)
@@ -242,4 +263,5 @@ class Agent:
         return " ".join([*self._changes, text])
 
     def _answer(self, text: str, status: str, steps: int) -> AgentReply:
+        self.log.add("reply", text=text, status=status, steps=steps, tokens_used=self.tokens_used)
         return AgentReply(text=text, status=status, steps=steps, tokens_used=self.tokens_used)

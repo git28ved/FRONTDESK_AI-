@@ -13,6 +13,9 @@ __pycache__/
 # Generated databases (rebuilt from the seed script)
 data/*.db
 
+# Step logs: they hold everything a guest typed (decision D-49)
+logs/
+
 # macOS
 .DS_Store
 
