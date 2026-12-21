@@ -1,0 +1,36 @@
+# A second invented hotel with another currency, tax and refund policy.
+# It exists so the tests prove the code works for more than one hotel (D-02).
+
+[hotel]
+code = "alpine_lodge"
+name = "Alpine Lodge"
+booking_prefix = "ALP"
+currency = "EUR"
+minor_units = 100               # 1 EUR = 100 cents
+check_in_time = "15:00"
+check_out_time = "10:00"
+
+[pricing]
+tax_percent = 10
+weekend_surcharge_percent = 0
+
+[cancellation]
+free_until_hours = 168          # 7 days
+late_charge_nights = 2
+
+[escalation]
+staff_only = ["date change", "group booking", "discount", "complaint", "ski pass"]
+
+[[room_types]]
+code = "double"
+name = "Double Room"
+capacity = 2
+count = 3
+nightly_rate = 140
+
+[[room_types]]
+code = "chalet"
+name = "Chalet"
+capacity = 6
+count = 1
+nightly_rate = 380

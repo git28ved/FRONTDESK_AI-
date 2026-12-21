@@ -1,0 +1,45 @@
+# Settings for one hotel. Everything that differs between hotels lives here;
+# the code stays the same (decision D-02). All values are invented placeholders.
+
+[hotel]
+code = "seaside_inn"
+name = "Seaside Inn"
+booking_prefix = "SEA"          # booking numbers look like SEA-1001
+currency = "INR"
+minor_units = 100               # 1 INR = 100 paise; money is stored in paise
+check_in_time = "14:00"
+check_out_time = "11:00"
+
+[pricing]
+tax_percent = 12                # added on top of the room price
+weekend_surcharge_percent = 20  # extra on Friday and Saturday nights
+
+[cancellation]
+free_until_hours = 48           # full refund if cancelled at least this long before check-in
+late_charge_nights = 1          # otherwise this many nights are kept
+
+[escalation]
+# Requests the agent must never handle itself; they go to the front desk.
+staff_only = ["date change", "group booking", "discount", "complaint"]
+
+# Nightly rate is in major units (rupees) here; it is converted to paise on load.
+[[room_types]]
+code = "single"
+name = "Single Room"
+capacity = 1
+count = 4
+nightly_rate = 3000
+
+[[room_types]]
+code = "double"
+name = "Double Room"
+capacity = 2
+count = 6
+nightly_rate = 4500
+
+[[room_types]]
+code = "family"
+name = "Family Suite"
+capacity = 4
+count = 2
+nightly_rate = 7000

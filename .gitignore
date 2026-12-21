@@ -8,6 +8,7 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+*.egg-info/
 
 # Generated databases (rebuilt from the seed script)
 data/*.db
