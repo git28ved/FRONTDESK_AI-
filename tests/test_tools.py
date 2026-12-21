@@ -294,9 +294,36 @@ class TestCancelBooking:
         assert r["refund"] == "0.00 EUR" and r["charged"] == r["amount_paid"]
 
     def test_there_is_no_way_to_ask_for_a_bigger_refund(self):
-        # The model can only pass booking_id and phone: the refund amount is never an input.
+        # The only inputs are who, which booking, and whether to just look: the refund amount is never an input.
         import inspect
-        assert list(inspect.signature(cancel_booking).parameters) == ["ctx", "booking_id", "phone"]
+        assert list(inspect.signature(cancel_booking).parameters) == ["ctx", "booking_id", "phone", "preview"]
+
+
+# --------------------------------------------------------------------------
+# preview: the same checks and numbers, but nothing is saved
+# --------------------------------------------------------------------------
+
+class TestPreview:
+    BOOKING = ("Ivy Shah", "+15550100050", "double", DAY(30), DAY(32), 2)
+
+    def test_cancel_preview_matches_the_real_thing(self, ctx):
+        before = list(ctx.conn.iterdump())
+        preview = cancel_booking(ctx, "SEA-1002", PHONE["SEA-1002"], preview=True)
+        assert list(ctx.conn.iterdump()) == before
+        real = cancel_booking(ctx, "SEA-1002", PHONE["SEA-1002"])
+        assert all(preview[k] == real[k] for k in ("refund", "charged", "amount_paid"))
+
+    def test_booking_preview_matches_the_real_thing(self, ctx):
+        before = list(ctx.conn.iterdump())
+        preview = create_booking(ctx, *self.BOOKING, preview=True)
+        assert list(ctx.conn.iterdump()) == before
+        real = create_booking(ctx, *self.BOOKING)["booking"]
+        assert all(preview[k] == real[k] for k in ("total", "room_name", "check_in", "check_out", "guest_name"))
+
+    def test_preview_applies_the_rules(self, ctx):
+        assert cancel_booking(ctx, "SEA-1004", PHONE["SEA-1004"], preview=True)["error"] == "already_cancelled"
+        full = ("Ivy", "+15550100050", "family", DAY(14), DAY(16), 3)
+        assert create_booking(ctx, *full, preview=True)["error"] == "no_availability"
 
 
 # --------------------------------------------------------------------------

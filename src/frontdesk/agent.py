@@ -10,6 +10,11 @@ The model decides what to do next. This file decides when it must stop:
     max_reply_tokens          tokens the model may write in one call
     max_message_chars         length of one guest message
 
+It also decides when a booking or cancellation may happen (D-43). The first
+request only gets a preview. This code shows it to the guest, and the change
+goes through only if the model asks for the same thing again after the guest's
+very next message.
+
 When a step or token limit is reached the guest is never left hanging: this
 code (not the model) opens a front desk ticket and says what was already done.
 """
@@ -17,9 +22,10 @@ code (not the model) opens a front desk ticket and says what was already done.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -29,6 +35,7 @@ from .models import Model, ModelReply, TemporaryModelError, ToolCall, Usage
 from .prompt import system_prompt
 from .settings import HotelSettings
 
+NEEDS_CONFIRMATION = {"create_booking", "cancel_booking"}
 CHARS_PER_TOKEN = 3  # deliberately low (English is nearer 4), so estimates err on the high side
 
 
@@ -44,9 +51,26 @@ class Limits:
 @dataclass(frozen=True)
 class AgentReply:
     text: str
-    status: str       # "ok", "message_too_long", "model_unavailable", "step_limit", "token_limit" or "closed"
+    status: str       # "ok", "needs_confirmation", "message_too_long", "model_unavailable", "step_limit", "token_limit" or "closed"
     steps: int        # model calls made for this message
     tokens_used: int  # by the whole conversation so far
+
+
+def confirmation_question(tool: str, p: dict) -> str:
+    """The question the guest must answer. Written here so its numbers come from the preview, not the model."""
+    if tool == "create_booking":
+        guests = "1 guest" if p["num_guests"] == 1 else f"{p['num_guests']} guests"
+        nights = "1 night" if p["nights"] == 1 else f"{p['nights']} nights"
+        return (f"Please check these details:\n"
+                f"- {p['room_name']} for {guests}\n"
+                f"- {p['check_in']} to {p['check_out']} ({nights})\n"
+                f"- Name: {p['guest_name']}, phone: {p['phone']}\n"
+                f"- Total: {p['total']} including tax, to pay at the hotel\n"
+                f"Shall I book this? (yes/no)")
+    return (f"Please check these details:\n"
+            f"- Booking {p['booking_id']}: {p['room_name']}, {p['check_in']} to {p['check_out']}\n"
+            f"- You paid {p['amount_paid']}. Refund: {p['refund']}. Cancellation charge: {p['charged']}\n"
+            f"Cancelling can't be undone. Shall I cancel this booking? (yes/no)")
 
 
 class Agent:
@@ -66,6 +90,8 @@ class Agent:
         self.closed = False
         self._last_usage = Usage()
         self._tool_list: list[dict] | None = None
+        self._asked: tuple[str, dict] | None = None     # (tool, preview) the guest was just shown
+        self._answered: tuple[str, dict] | None = None  # the same, once they have replied to it
         self._changes: list[str] = []  # bookings and cancellations made for the current message
 
     async def send(self, text: str) -> AgentReply:
@@ -79,6 +105,9 @@ class Agent:
 
         self.messages.append({"role": "user", "text": text})
         self._changes = []
+        # This message answers the question we just asked, if there was one.
+        # It only counts now: by the next message, _answered is replaced.
+        self._answered, self._asked = self._asked, None
         for step in range(1, self.limits.max_steps + 1):
             system = system_prompt(self.settings, self.now())
             tools = await self._list_tools()
@@ -100,9 +129,35 @@ class Agent:
             if not reply.tool_calls:
                 return self._answer(reply.text, "ok", step)
             for call in reply.tool_calls:
-                result = await self._run_tool(call)
+                if call.name in NEEDS_CONFIRMATION:
+                    result = await self._change_or_ask(call)
+                else:
+                    result = await self._run_tool(call)
                 self.messages.append({"role": "tool", "call_id": call.id, "name": call.name, "result": result})
+            if self._asked:
+                question = self._with_changes(confirmation_question(*self._asked))
+                self.messages.append({"role": "assistant", "text": question, "tool_calls": (), "provider_data": None})
+                return self._answer(question, "needs_confirmation", step)
         return await self._hand_over("step_limit", self.limits.max_steps, text)
+
+    # Confirmation ----------------------------------------------------------
+
+    async def _change_or_ask(self, call: ToolCall) -> dict[str, Any]:
+        """Make the change if the guest has replied to exactly these details; otherwise ask."""
+        # `confirmed` is ours to set, whatever the model sent.
+        preview = await self._run_tool(replace(call, arguments={**call.arguments, "confirmed": False}))
+        if not preview["ok"]:
+            return preview  # not possible anyway, so there is nothing to ask
+        if self._answered == (call.name, preview):
+            self._answered = None  # one reply allows one change
+            return await self._run_tool(replace(call, arguments={**call.arguments, "confirmed": True}))
+        if self._asked is None:
+            self._asked = (call.name, preview)
+            message = ("Nothing has been changed yet. The guest is being asked to confirm. If their next message "
+                       "clearly agrees, call this tool again with the same details; otherwise do not.")
+        else:
+            message = "Nothing has been changed. Another change is waiting for the guest's answer; ask again after it."
+        return {"ok": False, "error": "waiting_for_guest", "message": message}
 
     # Limits ----------------------------------------------------------------
 
@@ -155,15 +210,18 @@ class Agent:
             if result.get("error") != "temporarily_unavailable" or attempt == self.limits.max_retries:
                 break
             await self.sleep(2 ** attempt)
-        if result["ok"]:
+        if result["ok"] and not result.get("preview"):
             self._note_change(call.name, result)
         return result
 
     async def _list_tools(self) -> list[dict]:
         if self._tool_list is None:
             listed = await self.tools.list_tools()
-            self._tool_list = [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
-                               for t in listed.tools]
+            self._tool_list = []
+            for t in listed.tools:
+                schema = copy.deepcopy(t.input_schema)
+                schema["properties"].pop("confirmed", None)  # the model must not know it can be set
+                self._tool_list.append({"name": t.name, "description": t.description, "input_schema": schema})
         return self._tool_list
 
     # Wording ---------------------------------------------------------------

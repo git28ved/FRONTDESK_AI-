@@ -212,11 +212,13 @@ def _guest_count(num_guests) -> int:
 
 
 def create_booking(ctx: ToolContext, guest_name: str, phone: str, room_type: str,
-                   check_in: str, check_out: str, num_guests: int) -> dict:
+                   check_in: str, check_out: str, num_guests: int, preview: bool = False) -> dict:
     """Reserve one room. Never sells more rooms than exist.
 
+    With preview=True it runs every check and returns what would be booked,
+    but saves nothing (D-43).
+
     New bookings start unpaid: taking payments is out of scope (D-14, D-33).
-    The agent must get the guest's "yes" before calling this (Phase 2).
     """
     try:
         name = (guest_name or "").strip()
@@ -235,12 +237,19 @@ def create_booking(ctx: ToolContext, guest_name: str, phone: str, room_type: str
                             f"A {room.name} holds at most {room.capacity} guests; {guests} were requested.")
         price = quote(ctx.settings, room.code, ci, co)
         today = ctx.now().date().isoformat()
+        full = ToolError("no_availability", f"No {room.name} is free for every night from {ci} to {co}.")
+
+        if preview:
+            if _rooms_left(ctx.conn, room.code, room.count, ci, co) <= 0:
+                raise full
+            return {"ok": True, "preview": True, "guest_name": name, "phone": key, "room_name": room.name,
+                    "check_in": ci.isoformat(), "check_out": co.isoformat(), "nights": price.nights,
+                    "num_guests": guests, "total": format_money(ctx.settings, price.total)}
 
         # Check and insert under one lock, so two requests can't both take the last room (D-31).
         with write_transaction(ctx.conn) as conn:
             if _rooms_left(conn, room.code, room.count, ci, co) <= 0:
-                raise ToolError("no_availability",
-                                f"No {room.name} is free for every night from {ci} to {co}.")
+                raise full
             guest_id = _find_or_add_guest(conn, name, key)
             booking_id = _next_booking_id(conn, ctx.settings)
             conn.execute(
@@ -269,13 +278,16 @@ def _next_booking_id(conn: sqlite3.Connection, settings: HotelSettings) -> str:
     return f"{prefix}{max(numbers, default=1000) + 1}"
 
 
-def cancel_booking(ctx: ToolContext, booking_id: str, phone: str) -> dict:
+def cancel_booking(ctx: ToolContext, booking_id: str, phone: str, preview: bool = False) -> dict:
     """Cancel a booking and record the refund the policy allows (D-32).
 
     - Cancelled at least `free_until_hours` before check-in time: full refund.
     - Later than that: the first `late_charge_nights` nights are kept.
     - Once check-in time has passed: cannot be cancelled here.
     - Already cancelled: refused, so nothing is ever refunded twice.
+
+    With preview=True it returns the refund the guest would get, but changes
+    nothing (D-43).
     """
     try:
         row = _load_booking(ctx, booking_id, phone)
@@ -302,6 +314,13 @@ def cancel_booking(ctx: ToolContext, booking_id: str, phone: str) -> dict:
         paid = row["amount_paid"]
         refund = max(0, paid - charge)
         kept = paid - refund
+
+        if preview:
+            # No `reason` here: it counts hours, so it would differ on every look.
+            return {"ok": True, "preview": True, "booking_id": row["id"], "room_name": row["room_name"],
+                    "check_in": row["check_in"], "check_out": row["check_out"],
+                    "amount_paid": format_money(s, paid), "refund": format_money(s, refund),
+                    "charged": format_money(s, kept)}
 
         with write_transaction(ctx.conn) as conn:
             # `AND status = 'confirmed'` makes this a no-op if another request cancelled it first.

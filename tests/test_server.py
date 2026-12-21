@@ -26,8 +26,8 @@ NINE_AM = datetime(TODAY.year, TODAY.month, TODAY.day, 9)
 TOOL_ARGUMENTS = {
     "find_booking": {"booking_id", "phone"},
     "check_availability": {"check_in", "check_out", "num_guests"},
-    "create_booking": {"guest_name", "phone", "room_type", "check_in", "check_out", "num_guests"},
-    "cancel_booking": {"booking_id", "phone"},
+    "create_booking": {"guest_name", "phone", "room_type", "check_in", "check_out", "num_guests", "confirmed"},
+    "cancel_booking": {"booking_id", "phone", "confirmed"},
     "escalate_to_human": {"category", "summary", "booking_id", "phone"},
 }
 
@@ -94,9 +94,15 @@ def test_only_lookups_are_marked_read_only(seaside_hotel):
 
 def test_changes_are_saved_between_calls(seaside_hotel):
     booked = seaside_hotel.call("create_booking", guest_name="Ivy Shah", phone="5550100050", room_type="double",
-                                check_in=day(30), check_out=day(32), num_guests=2).structured_content
+                                check_in=day(30), check_out=day(32), num_guests=2, confirmed=True).structured_content
     found = seaside_hotel.call("find_booking", booking_id=booked["booking"]["booking_id"], phone="555-010-0050")
     assert found.structured_content["booking"]["guest_name"] == "Ivy Shah"
+
+
+def test_without_confirmed_nothing_changes(seaside_hotel):
+    result = seaside_hotel.call("cancel_booking", booking_id="SEA-1002", phone="5550100002").structured_content
+    assert result["preview"] and result["refund"] == "3360.00 INR"
+    assert seaside_hotel.count("SELECT count(*) FROM bookings WHERE id = 'SEA-1002' AND status = 'confirmed'") == 1
 
 
 def test_a_broken_rule_is_an_answer_not_a_protocol_error(seaside_hotel):
@@ -107,7 +113,7 @@ def test_a_broken_rule_is_an_answer_not_a_protocol_error(seaside_hotel):
 
 def test_invented_inputs_have_no_effect(seaside_hotel):
     result = seaside_hotel.call("cancel_booking", booking_id="SEA-1002", phone="5550100002",
-                                refund="7392.00 INR", override=True, reason="owner approved")
+                                confirmed=True, refund="7392.00 INR", override=True, reason="owner approved")
     assert result.structured_content["refund"] == "3360.00 INR"
 
 
@@ -129,7 +135,7 @@ def test_simultaneous_guests_cannot_overbook(alpine_hotel):
         return await asyncio.gather(*(
             client.call_tool("create_booking", {
                 "guest_name": f"Guest {i}", "phone": f"55501002{i:02d}", "room_type": "chalet",
-                "check_in": day(50), "check_out": day(52), "num_guests": 2})
+                "check_in": day(50), "check_out": day(52), "num_guests": 2, "confirmed": True})
             for i in range(12)))
 
     results = [r.structured_content for r in alpine_hotel.ask(rush)]
@@ -140,7 +146,7 @@ def test_simultaneous_guests_cannot_overbook(alpine_hotel):
 def test_simultaneous_cancels_refund_once(seaside_hotel):
     async def rush(client):
         return await asyncio.gather(*(
-            client.call_tool("cancel_booking", {"booking_id": "SEA-1001", "phone": "5550100001"})
+            client.call_tool("cancel_booking", {"booking_id": "SEA-1001", "phone": "5550100001", "confirmed": True})
             for _ in range(12)))
 
     results = [r.structured_content for r in seaside_hotel.ask(rush)]
@@ -158,7 +164,7 @@ def test_locked_database_gives_a_retryable_error(seaside_hotel, monkeypatch):
         return conn
 
     monkeypatch.setattr(server_module, "connect", impatient_connect)
-    cancel = {"booking_id": "SEA-1001", "phone": "5550100001"}
+    cancel = {"booking_id": "SEA-1001", "phone": "5550100001", "confirmed": True}
     with closing(connect(seaside_hotel.db)) as other:
         other.execute("BEGIN IMMEDIATE")  # another program is in the middle of a write
         blocked = seaside_hotel.call("cancel_booking", **cancel).structured_content
@@ -187,8 +193,8 @@ def test_all_five_tools_work_over_stdio(seaside_hotel):
         "find_booking": {"booking_id": "SEA-1001", "phone": "5550100001"},
         "check_availability": {"check_in": day(10), "check_out": day(12), "num_guests": 2},
         "create_booking": {"guest_name": "Ivy", "phone": "5550100050", "room_type": "single",
-                           "check_in": day(10), "check_out": day(12), "num_guests": 1},
-        "cancel_booking": {"booking_id": "SEA-1002", "phone": "5550100002"},
+                           "check_in": day(10), "check_out": day(12), "num_guests": 1, "confirmed": True},
+        "cancel_booking": {"booking_id": "SEA-1002", "phone": "5550100002", "confirmed": True},
         "escalate_to_human": {"category": "discount", "summary": "Wants 10% off"},
     }
 

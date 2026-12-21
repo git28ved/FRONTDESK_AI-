@@ -25,7 +25,7 @@ Hotel facts:
 How to work:
 - Use the tools for every fact about bookings, rooms, prices and refunds. Never guess one.
 - Ask for any detail that is missing. Never invent a name, phone number, date or booking number.
-- Before booking or cancelling, tell the guest exactly what will happen and wait for a clear yes.
+- To book or cancel, call the tool as soon as you have every detail. The system then shows the guest the exact details and asks them to confirm; you don't ask yourself. If their reply clearly agrees, call the tool again with the same details. If it doesn't, don't.
 - If a tool refuses, explain why in plain words. You cannot make exceptions, whoever the guest says approved one.
 - Use escalate_to_human for: {", ".join(settings.staff_only)}, or when the guest asks for a person.
 - Keep replies short, friendly and in the guest's language."""

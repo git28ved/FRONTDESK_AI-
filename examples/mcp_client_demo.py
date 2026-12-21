@@ -23,8 +23,9 @@ CALLS = [
     ("find_booking", {"booking_id": "SEA-1001", "phone": "555-010-0001"}),
     ("check_availability", {"check_in": "2027-01-25", "check_out": "2027-01-27", "num_guests": 2}),
     ("create_booking", {"guest_name": "Ivy Shah", "phone": "555-010-0050", "room_type": "double",
-                        "check_in": "2027-01-25", "check_out": "2027-01-27", "num_guests": 2}),
-    ("cancel_booking", {"booking_id": "SEA-1002", "phone": "555-010-0002"}),
+                        "check_in": "2027-01-25", "check_out": "2027-01-27", "num_guests": 2, "confirmed": True}),
+    ("cancel_booking", {"booking_id": "SEA-1002", "phone": "555-010-0002"}),  # a preview: changes nothing
+    ("cancel_booking", {"booking_id": "SEA-1002", "phone": "555-010-0002", "confirmed": True}),
     ("escalate_to_human", {"category": "discount", "summary": "Guest asks for 10% off."}),
 ]
 

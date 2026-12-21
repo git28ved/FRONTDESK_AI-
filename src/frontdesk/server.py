@@ -35,6 +35,9 @@ CheckIn = Annotated[str, Field(description="Arrival date, YYYY-MM-DD")]
 CheckOut = Annotated[str, Field(description="Departure date, YYYY-MM-DD")]
 Guests = Annotated[int, Field(description="Number of people staying in the room")]
 
+Confirmed = Annotated[bool, Field(description="Leave false to get a preview that changes nothing. Set true only "
+                                              "after the guest has seen that preview and agreed to it")]
+
 # Hints that tell a client how careful to be with a tool. They are advice
 # only: the real protection is the rules in tools.py.
 READS = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -94,21 +97,18 @@ def build_server(settings: HotelSettings, db_path: str | Path,
         check_in: CheckIn,
         check_out: CheckOut,
         num_guests: Guests,
+        confirmed: Confirmed = False,
     ) -> dict[str, Any]:
-        """Reserve one room. The booking starts unpaid.
-
-        Call this only after the guest has agreed to the room, dates and total price.
-        """
-        return run(tools.create_booking, guest_name, phone, room_type, check_in, check_out, num_guests)
+        """Reserve one room. The booking starts unpaid; the guest pays at the hotel."""
+        return run(tools.create_booking, guest_name, phone, room_type, check_in, check_out, num_guests, not confirmed)
 
     @server.tool(annotations=DESTROYS)
-    def cancel_booking(booking_id: BookingId, phone: Phone) -> dict[str, Any]:
+    def cancel_booking(booking_id: BookingId, phone: Phone, confirmed: Confirmed = False) -> dict[str, Any]:
         """Cancel a booking and record the refund. This cannot be undone.
 
         The refund is worked out from the hotel's policy and cannot be changed.
-        Call this only after the guest has clearly confirmed they want to cancel.
         """
-        return run(tools.cancel_booking, booking_id, phone)
+        return run(tools.cancel_booking, booking_id, phone, not confirmed)
 
     @server.tool(annotations=ADDS)
     def escalate_to_human(
