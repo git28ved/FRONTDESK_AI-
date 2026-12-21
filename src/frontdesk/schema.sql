@@ -23,7 +23,7 @@ CREATE TABLE room_types (
 CREATE TABLE guests (
     id    INTEGER PRIMARY KEY,
     name  TEXT NOT NULL,
-    phone TEXT NOT NULL UNIQUE      -- digits with country code, e.g. +919800000001
+    phone TEXT NOT NULL UNIQUE      -- digits with country code, e.g. +15550100001
 );
 
 CREATE TABLE bookings (
