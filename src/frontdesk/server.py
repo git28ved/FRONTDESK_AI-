@@ -112,16 +112,18 @@ def build_server(settings: HotelSettings, db_path: str | Path,
 
     @server.tool(annotations=ADDS)
     def escalate_to_human(
-        category: Annotated[str, Field(description="Short topic, e.g. 'date change', 'discount', 'complaint'")],
+        category: Annotated[str, Field(description="Short topic, e.g. 'date change', 'discount', 'room problem'")],
         summary: Annotated[str, Field(description="One or two sentences telling staff what the guest needs")],
         booking_id: Annotated[str | None, Field(description="Booking number, if the guest gave one")] = None,
         phone: Annotated[str | None, Field(description="Phone number, if the guest gave one")] = None,
+        urgent: Annotated[bool, Field(description="True only if someone may be unsafe, the guest can't get into or "
+                                                  "use their room, or damage is getting worse")] = False,
     ) -> dict[str, Any]:
         """Open a ticket for the front desk when the other tools cannot help.
 
-        Use it for date changes, group bookings, discounts, complaints, or when the guest asks for a person.
+        Use it for date changes, group bookings, discounts, complaints, problems in a room, or when the guest asks for a person.
         """
-        return run(tools.escalate_to_human, category, summary, booking_id, phone)
+        return run(tools.escalate_to_human, category, summary, booking_id, phone, urgent)
 
     return server
 

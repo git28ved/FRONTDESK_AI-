@@ -347,8 +347,16 @@ def cancel_booking(ctx: ToolContext, booking_id: str, phone: str, preview: bool 
         return _error(e)
 
 
+# Read by the model just before it answers the guest, so reminders work best here.
+NORMAL_TICKET = "Saved for the front desk. No response time is known, so don't say 'soon' or 'shortly'."
+URGENT_TICKET = ("Saved as urgent, but staff may not see it at once. If anyone may be hurt or in danger, start your "
+                 "reply with the emergency number. Then ask the guest to phone the front desk now. "
+                 "No response time is known, so don't say 'soon' or 'shortly'.")
+
+
 def escalate_to_human(ctx: ToolContext, category: str, summary: str,
-                      booking_id: str | None = None, phone: str | None = None) -> dict:
+                      booking_id: str | None = None, phone: str | None = None,
+                      urgent: bool = False) -> dict:
     """Hand the conversation to the front desk. Always allowed.
 
     A booking number is linked only if it exists. A phone is stored only if it
@@ -373,11 +381,11 @@ def escalate_to_human(ctx: ToolContext, category: str, summary: str,
             text += f" (guest gave phone '{phone}')"
         with write_transaction(ctx.conn) as conn:
             ticket = conn.execute(
-                "INSERT INTO tickets (booking_id, guest_phone, category, summary, created_on)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (linked, stored_phone, cat, text, ctx.now().date().isoformat()),
+                "INSERT INTO tickets (booking_id, guest_phone, category, summary, urgent, created_on)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (linked, stored_phone, cat, text, bool(urgent), ctx.now().date().isoformat()),
             ).lastrowid
-        return {"ok": True, "ticket_id": f"T-{ticket}", "status": "open",
-                "message": "The front desk will contact the guest."}
+        return {"ok": True, "ticket_id": f"T-{ticket}", "status": "open", "urgent": bool(urgent),
+                "message": URGENT_TICKET if urgent else NORMAL_TICKET}
     except ToolError as e:
         return _error(e)

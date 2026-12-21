@@ -28,7 +28,7 @@ TOOL_ARGUMENTS = {
     "check_availability": {"check_in", "check_out", "num_guests"},
     "create_booking": {"guest_name", "phone", "room_type", "check_in", "check_out", "num_guests", "confirmed"},
     "cancel_booking": {"booking_id", "phone", "confirmed"},
-    "escalate_to_human": {"category", "summary", "booking_id", "phone"},
+    "escalate_to_human": {"category", "summary", "booking_id", "phone", "urgent"},
 }
 
 
@@ -219,3 +219,9 @@ def test_refuses_to_start_with_the_wrong_database(tmp_path, alpine_hotel, proble
                           capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
     assert done.returncode != 0 and message in done.stderr
     assert not (tmp_path / "nope.db").exists()  # and it didn't create an empty one
+
+
+def test_an_urgent_ticket_reaches_the_database(seaside_hotel):
+    result = seaside_hotel.call("escalate_to_human", category="room problem", summary="Water leak", urgent=True)
+    assert result.structured_content["urgent"] is True
+    assert seaside_hotel.count("SELECT urgent FROM tickets") == 1

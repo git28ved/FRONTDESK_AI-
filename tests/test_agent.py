@@ -14,7 +14,7 @@ from mcp import Client
 from frontdesk import tools as tool_rules
 from frontdesk.agent import Agent, Limits
 from frontdesk.db import connect
-from frontdesk.models import ModelReply, ScriptedModel, TemporaryModelError, ToolCall, Usage
+from frontdesk.models import FallbackModel, ModelError, ModelReply, ScriptedModel, TemporaryModelError, ToolCall, Usage
 from frontdesk.prompt import system_prompt
 from frontdesk.seed import build_database
 from frontdesk.server import build_server
@@ -43,7 +43,7 @@ class Chat:
 
     def run(self, script, *guest_messages, **limits):
         """Play the script against the guest's messages; return every reply."""
-        self.model = ScriptedModel(script)
+        self.model = ScriptedModel(script) if isinstance(script, list) else script
 
         async def sleep(seconds):
             self.waits.append(seconds)  # record the wait instead of really waiting
@@ -185,6 +185,34 @@ def test_gives_up_after_two_retries_but_the_guest_can_try_again(chat):
     assert [r.status for r in replies] == ["model_unavailable", "ok"]
 
 
+@pytest.mark.parametrize("asked, waits, status", [(8, [8], "ok"), (600, [], "model_unavailable")])
+def test_waits_as_long_as_the_provider_asks_within_reason(chat, asked, waits, status):
+    [r] = chat.run([TemporaryModelError("rate limit", retry_after=asked), says("Hello!")], "Hi")
+    assert r.status == status and chat.waits == waits
+
+
+def test_a_permanent_model_error_is_not_retried(chat):
+    replies = chat.run([ModelError("bad key"), says("Hello!")], "Hi", "Still there?")
+    assert [r.status for r in replies] == ["model_unavailable", "ok"] and chat.waits == []
+
+
+def test_backup_model_finishes_what_the_main_one_started(chat):
+    """The main model fails between the guest's yes and the cancellation."""
+    main = ScriptedModel([uses(CANCEL), TemporaryModelError("out of free requests")])
+    backup = ScriptedModel([uses(CANCEL), says("Cancelled, 3360 INR back.")])
+    replies = chat.run(FallbackModel([("main", main), ("backup", backup)]), "Cancel SEA-1002", "yes")
+    assert [r.status for r in replies] == ["needs_confirmation", "ok"]
+    assert chat.query("SELECT status FROM bookings WHERE id = 'SEA-1002'") == [("cancelled",)]
+    assert chat.waits == []  # the guest didn't have to wait for a retry
+
+
+def test_when_every_model_is_busy_the_whole_row_is_retried(chat):
+    busy = TemporaryModelError("busy")
+    models = FallbackModel([("main", ScriptedModel([busy, busy])), ("backup", ScriptedModel([busy, says("Hello!")]))])
+    [r] = chat.run(models, "Hi")
+    assert r.status == "ok" and chat.waits == [1]
+
+
 def test_model_failing_after_a_cancellation_still_tells_the_guest(chat):
     busy = TemporaryModelError("busy")
     [_, r] = chat.run([uses(CANCEL), uses(CANCEL), busy, busy, busy], "Cancel SEA-1002", "Yes, cancel")
@@ -318,3 +346,15 @@ def test_prompt_uses_each_hotels_own_facts(seaside, alpine):
     sea, alp = system_prompt(seaside, NINE_AM), system_prompt(alpine, NINE_AM)
     assert "Friday 2027-01-15" in sea and "48 hours" in sea and "1 night is charged" in sea and "INR" in sea
     assert "168 hours" in alp and "2 nights are charged" in alp and "ski pass" in alp
+
+
+def test_prompt_lists_every_hotel_fact(any_hotel):
+    prompt = system_prompt(any_hotel, NINE_AM)
+    assert any_hotel.facts
+    for topic, answer in any_hotel.facts:
+        assert f"- {topic.capitalize()}: {answer}." in prompt
+
+
+def test_a_hotels_facts_do_not_leak_into_another(seaside, alpine):
+    assert "assistance animals" in system_prompt(seaside, NINE_AM)
+    assert "assistance animals" not in system_prompt(alpine, NINE_AM)

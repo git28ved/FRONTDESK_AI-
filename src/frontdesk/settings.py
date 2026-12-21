@@ -39,6 +39,7 @@ class HotelSettings:
     free_cancel_hours: int
     late_charge_nights: int
     staff_only: tuple[str, ...]
+    facts: tuple[tuple[str, str], ...]  # (topic, answer) pairs the agent may tell guests
     room_types: tuple[RoomType, ...]
 
     def room(self, code: str) -> RoomType:
@@ -60,6 +61,13 @@ def _int(table: dict, key: str, where: str, minimum: int = 0) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
         raise SettingsError(f"'{key}' in [{where}] must be a whole number >= {minimum}")
     return value
+
+
+def _facts(table: dict) -> tuple[tuple[str, str], ...]:
+    for topic, answer in table.items():
+        if not isinstance(answer, str) or not answer.strip():
+            raise SettingsError(f"'{topic}' in [facts] must be text")
+    return tuple((topic.replace("_", " "), answer.strip()) for topic, answer in table.items())
 
 
 def load_settings(path: str | Path) -> HotelSettings:
@@ -104,5 +112,6 @@ def load_settings(path: str | Path) -> HotelSettings:
         free_cancel_hours=_int(cancel, "free_until_hours", "cancellation"),
         late_charge_nights=_int(cancel, "late_charge_nights", "cancellation"),
         staff_only=tuple(escalation.get("staff_only", [])),
+        facts=_facts(raw.get("facts", {})),
         room_types=tuple(rooms),
     )

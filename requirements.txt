@@ -1,2 +1,3 @@
 # Packages the app needs to run. Exact versions pinned (see decision D-18).
 mcp==2.4.0
+httpx2==2.18.1     # web requests to the model providers (mcp uses it too)

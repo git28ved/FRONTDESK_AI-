@@ -21,6 +21,7 @@ from frontdesk.tools import (
     cancel_booking,
     check_availability,
     create_booking,
+    NORMAL_TICKET,
     escalate_to_human,
     find_booking,
 )
@@ -333,10 +334,19 @@ class TestPreview:
 class TestEscalate:
     def test_creates_open_ticket(self, ctx):
         r = escalate_to_human(ctx, "Discount", "Asks for 10% off", "SEA-1003", "+15550100003")
-        assert r == {"ok": True, "ticket_id": "T-1", "status": "open",
-                     "message": "The front desk will contact the guest."}
+        assert r == {"ok": True, "ticket_id": "T-1", "status": "open", "urgent": False,
+                     "message": NORMAL_TICKET}
         row = ctx.conn.execute("SELECT * FROM tickets").fetchone()
         assert (row["booking_id"], row["category"], row["guest_phone"]) == ("SEA-1003", "discount", "+5550100003")
+
+    @pytest.mark.parametrize("urgent", [True, False])
+    def test_urgency_is_saved_for_staff(self, ctx, urgent):
+        assert escalate_to_human(ctx, "room problem", "Locked out", urgent=urgent)["urgent"] is urgent
+        assert count(ctx, "SELECT urgent FROM tickets") == int(urgent)
+
+    def test_only_urgent_tickets_send_the_guest_to_the_phone(self, ctx):
+        assert "phone the front desk now" in escalate_to_human(ctx, "leak", "Water", urgent=True)["message"]
+        assert "phone the front desk" not in escalate_to_human(ctx, "leak", "Water")["message"]
 
     def test_works_without_booking_or_phone(self, ctx):
         assert escalate_to_human(ctx, "complaint", "Noisy neighbours")["ok"]

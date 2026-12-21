@@ -22,6 +22,21 @@ late_charge_nights = 1          # otherwise this many nights are kept
 # Requests the agent must never handle itself; they go to the front desk.
 staff_only = ["date change", "group booking", "discount", "complaint"]
 
+# What the agent may tell guests about the hotel. It is told never to guess
+# anything that isn't here. Add or remove lines freely; the topic names are up to you.
+[facts]
+address = "12 Beach Road, a 5-minute walk from the beach"
+front_desk = "Open 24 hours, phone 555-010-0100"
+emergency = "Call 112 first, then the front desk"
+wifi = "Free in all rooms and the lobby; the password is given at check-in"
+parking = "Free for guests, 10 spaces, first come first served; it can't be reserved"
+breakfast = "Served 07:30 to 10:00, 350 INR per person per day, not included in the room price; pay at the hotel"
+pets = "Not allowed, except assistance animals"
+children = "Welcome; every child counts as a guest"
+luggage = "Can be left free of charge at the front desk before check-in and after check-out"
+smoking = "Not allowed indoors; there is a smoking area in the garden"
+payment = "Cash, cards and UPI at the front desk"
+
 # Nightly rate is in major units (rupees) here; it is converted to paise on load.
 [[room_types]]
 code = "single"

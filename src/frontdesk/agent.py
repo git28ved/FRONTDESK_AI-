@@ -9,6 +9,7 @@ The model decides what to do next. This file decides when it must stop:
     max_conversation_tokens   tokens for the whole conversation
     max_reply_tokens          tokens the model may write in one call
     max_message_chars         length of one guest message
+    max_wait_seconds          longest pause before a retry
 
 It also decides when a booking or cancellation may happen (D-43). The first
 request only gets a preview. This code shows it to the guest, and the change
@@ -31,7 +32,7 @@ from typing import Any
 
 from mcp import Client
 
-from .models import Model, ModelReply, TemporaryModelError, ToolCall, Usage
+from .models import Model, ModelError, ModelReply, TemporaryModelError, ToolCall, Usage
 from .prompt import system_prompt
 from .settings import HotelSettings
 
@@ -46,6 +47,7 @@ class Limits:
     max_conversation_tokens: int = 30_000
     max_reply_tokens: int = 1_000
     max_message_chars: int = 2_000
+    max_wait_seconds: int = 20
 
 
 @dataclass(frozen=True)
@@ -115,7 +117,7 @@ class Agent:
                 return await self._hand_over("token_limit", step - 1, text)
             try:
                 reply = await self._ask_model(system, tools)
-            except TemporaryModelError:
+            except ModelError:
                 return self._answer(self._with_changes("Sorry, I'm having trouble right now. "
                                                        "Please try again in a few minutes."),
                                     "model_unavailable", step)
@@ -125,7 +127,7 @@ class Agent:
             if not reply.text.strip() and not reply.tool_calls:
                 continue  # an empty reply: ask again, still counted as a step
             self.messages.append({"role": "assistant", "text": reply.text, "tool_calls": reply.tool_calls,
-                                  "provider_data": reply.provider_data})
+                                  "provider_data": reply.provider_data, "model": reply.model})
             if not reply.tool_calls:
                 return self._answer(reply.text, "ok", step)
             for call in reply.tool_calls:
@@ -193,10 +195,11 @@ class Agent:
         for attempt in range(self.limits.max_retries + 1):
             try:
                 return await self.model.reply(system, self.messages, tools, self.limits.max_reply_tokens)
-            except TemporaryModelError:
-                if attempt == self.limits.max_retries:
+            except TemporaryModelError as e:
+                wait = max(2 ** attempt, e.retry_after or 0)  # 1 s, then 2 s, or longer if asked to
+                if attempt == self.limits.max_retries or wait > self.limits.max_wait_seconds:
                     raise
-                await self.sleep(2 ** attempt)  # wait 1 s, then 2 s
+                await self.sleep(wait)
         raise AssertionError("unreachable")
 
     async def _run_tool(self, call: ToolCall) -> dict[str, Any]:

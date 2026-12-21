@@ -21,6 +21,12 @@ late_charge_nights = 2
 [escalation]
 staff_only = ["date change", "group booking", "discount", "complaint", "ski pass"]
 
+[facts]
+front_desk = "Open 07:00 to 22:00, phone 555-010-0200"
+emergency = "Call 112 first, then the front desk"
+wifi = "Free in the lobby only"
+pets = "Dogs are welcome, 15 EUR per night"
+
 [[room_types]]
 code = "double"
 name = "Double Room"

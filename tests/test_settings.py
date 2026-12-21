@@ -48,6 +48,12 @@ def write(tmp_path, text):
     return path
 
 
+def test_facts_are_optional_and_keep_their_order(tmp_path):
+    assert load_settings(write(tmp_path, GOOD)).facts == ()
+    with_facts = GOOD + '[facts]\nfront_desk = "Open"\nwifi = "Free"\n'
+    assert load_settings(write(tmp_path, with_facts)).facts == (("front desk", "Open"), ("wifi", "Free"))
+
+
 def test_minimal_file_loads(tmp_path):
     assert load_settings(write(tmp_path, GOOD)).room("a").nightly_rate == 10000
 
@@ -60,8 +66,10 @@ def test_minimal_file_loads(tmp_path):
         (GOOD.replace("capacity = 2", "capacity = true"), "capacity"),
         (GOOD.replace("tax_percent = 5", 'tax_percent = "5"'), "tax_percent"),
         (GOOD + GOOD[GOOD.index("[[room_types]]"):], "unique"),
+        (GOOD + "[facts]\nwifi = true\n", "wifi"),
+        (GOOD + '[facts]\nwifi = " "\n', "wifi"),
     ],
-    ids=["missing-currency", "zero-rooms", "bool-capacity", "text-tax", "duplicate-room"],
+    ids=["missing-currency", "zero-rooms", "bool-capacity", "text-tax", "duplicate-room", "fact-not-text", "empty-fact"],
 )
 def test_bad_settings_are_rejected(tmp_path, broken, message):
     with pytest.raises(SettingsError, match=message):

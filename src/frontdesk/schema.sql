@@ -64,6 +64,7 @@ CREATE TABLE tickets (
     guest_phone TEXT,
     category    TEXT NOT NULL,
     summary     TEXT NOT NULL,
+    urgent      INTEGER NOT NULL DEFAULT 0 CHECK (urgent IN (0, 1)),
     status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
     created_on  TEXT NOT NULL
 );
