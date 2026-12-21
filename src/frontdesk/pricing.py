@@ -26,7 +26,6 @@ class Quote:
     room_total: int    # before tax
     tax: int
     total: int         # what the guest pays
-    first_night: int   # price of the first night incl. tax (used for late-cancel charges)
 
 
 def nights_between(check_in: date, check_out: date) -> list[date]:
@@ -52,5 +51,15 @@ def quote(settings: HotelSettings, room_code: str, check_in: date, check_out: da
         room_total=room_total,
         tax=tax,
         total=room_total + tax,
-        first_night=prices[0] + percent_of(prices[0], settings.tax_percent),
     )
+
+
+def late_cancel_charge(settings: HotelSettings, room_code: str, check_in: date, check_out: date) -> int:
+    """What the hotel keeps for a late cancellation: the first N nights, with tax.
+
+    N comes from the settings (`late_charge_nights`). A stay shorter than N
+    nights is charged in full, never more.
+    """
+    nights = nights_between(check_in, check_out)[: settings.late_charge_nights]
+    subtotal = sum(night_price(settings, room_code, n) for n in nights)
+    return subtotal + percent_of(subtotal, settings.tax_percent)

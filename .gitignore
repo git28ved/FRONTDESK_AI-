@@ -16,6 +16,7 @@ data/*.db
 # macOS
 .DS_Store
 
-# Personal build notes, kept on this machine only (decision D-21)
+# Personal build notes, kept on this machine only (decisions D-21, D-35)
 building.md
 decision.md
+challenges.md
