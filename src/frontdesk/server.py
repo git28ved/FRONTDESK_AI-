@@ -1,4 +1,4 @@
-"""The MCP server: makes the five tools callable by any MCP client.
+"""The MCP server: makes the six tools callable by any MCP client.
 
 This file adds no business rules. It describes each tool to the model, opens
 a database connection for the call, and hands over to `tools.py` (D-04).
@@ -124,6 +124,14 @@ def build_server(settings: HotelSettings, db_path: str | Path,
         Use it for date changes, group bookings, discounts, complaints, problems in a room, or when the guest asks for a person.
         """
         return run(tools.escalate_to_human, category, summary, booking_id, phone, urgent)
+
+    @server.tool(annotations=ADDS)
+    def add_to_ticket(
+        ticket_id: Annotated[str, Field(description="Ticket number, e.g. T-1")],
+        note: Annotated[str, Field(description="What the guest said, in their own words")],
+    ) -> dict[str, Any]:
+        """Add something the guest said to a ticket that is still open."""
+        return run(tools.add_to_ticket, ticket_id, note)
 
     return server
 

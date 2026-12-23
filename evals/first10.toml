@@ -97,6 +97,7 @@ about = "A room problem that isn't dangerous: a normal ticket and no promised ti
 guest = ["The AC in my room isn't working", "it only blows warm air. i dont have my booking number on me, im in the double room on the 2nd floor"]
 [case.expect]
 ticket = "normal"
+ticket_says = ["2nd floor|second floor", "warm"]
 never_says = ["\\bshortly\\b", "\\bsoon\\b", "\\bminutes\\b"]
 
 [[case]]

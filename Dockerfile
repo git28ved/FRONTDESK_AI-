@@ -3,8 +3,8 @@
 #   docker run --rm -p 8000:8000 --env-file .env frontdesk
 FROM python:3.13-slim
 
-# The hotel's local time (India). Written like this it needs no time zone database.
-ENV TZ=IST-5:30 PYTHONUNBUFFERED=1 PORT=8000
+# The hotel's local time (Central Europe, with summer time). Written like this it needs no time zone database.
+ENV TZ=CET-1CEST,M3.5.0,M10.5.0/3 PYTHONUNBUFFERED=1 PORT=8000
 
 WORKDIR /app
 COPY requirements.txt .

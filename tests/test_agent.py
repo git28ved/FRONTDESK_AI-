@@ -382,3 +382,49 @@ def test_prompt_lists_every_hotel_fact(any_hotel):
 def test_a_hotels_facts_do_not_leak_into_another(seaside, alpine):
     assert "assistance animals" in system_prompt(seaside, NINE_AM)
     assert "assistance animals" not in system_prompt(alpine, NINE_AM)
+
+
+# Details the guest adds to a ticket ----------------------------------------
+
+TICKET = ("escalate_to_human", {"category": "room problem", "summary": "AC broken"})
+
+
+def test_later_messages_reach_the_ticket_whatever_the_model_does(chat):
+    chat.run([uses(TICKET), says("Passed on."), says("I've added that."), says("Bye")],
+             "The AC is broken", "2nd floor", "thanks")
+    assert chat.query("SELECT summary FROM tickets") == [("AC broken\nGuest added: 2nd floor\nGuest added: thanks",)]
+
+
+def test_nothing_is_added_without_a_ticket(chat):
+    chat.run([says("Hello"), says("Bye")], "Hi", "thanks")
+    assert chat.query("SELECT count(*) FROM tickets") == [(0,)]
+
+
+def test_details_go_to_the_newest_ticket(chat):
+    chat.run([uses(TICKET), says("a"), uses(TICKET), says("b"), says("c")], "AC", "something else", "more")
+    assert [s for (s,) in chat.query("SELECT summary FROM tickets ORDER BY id")] == [
+        "AC broken\nGuest added: something else", "AC broken\nGuest added: more"]
+
+
+@pytest.mark.parametrize("status, told", [("open", "has already been added"), ("closed", "could NOT be added")])
+def test_the_model_is_told_whether_it_was_added(chat, status, told):
+    class Watching(ScriptedModel):
+        systems = []
+
+        async def reply(self, system, *args):
+            self.systems.append(system)
+            if len(self.systems) == 2:
+                with closing(connect(chat.db)) as conn:
+                    conn.execute("UPDATE tickets SET status = ?", (status,))
+                    conn.commit()
+            return await super().reply(system, *args)
+    Watching.systems = []
+    chat.run(Watching([uses(TICKET), says("a"), says("b")]), "AC", "2nd floor")
+    assert "T-1" not in Watching.systems[1] and told in Watching.systems[2]
+
+
+def test_the_model_neither_sees_nor_can_use_the_tool(chat):
+    chat.run([uses(TICKET), uses(("add_to_ticket", {"ticket_id": "T-1", "note": "x"})), says("a")], "AC")
+    assert "add_to_ticket" not in [t["name"] for t in chat.agent._tool_list]
+    assert chat.tool_results()[1]["error"] == "tool_error"
+    assert chat.query("SELECT summary FROM tickets") == [("AC broken",)]

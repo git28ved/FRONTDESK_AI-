@@ -16,6 +16,9 @@ request only gets a preview. This code shows it to the guest, and the change
 goes through only if the model asks for the same thing again after the guest's
 very next message.
 
+Once a ticket is open, this code adds every later guest message to it (D-62).
+The model used to say "I've added that to your ticket" without doing it.
+
 When a step or token limit is reached the guest is never left hanging: this
 code (not the model) opens a front desk ticket and says what was already done.
 """
@@ -43,6 +46,8 @@ NEEDS_CONFIRMATION = {"create_booking", "cancel_booking"}
 # cancels, first asked for a yes itself, and guests had to agree twice (D-55).
 SAFE_TO_CALL = ("Calling this is safe: the first call changes nothing. It shows the guest the exact details and asks "
                 "for their yes, so call it without asking first.")
+# Run by this code, never by the model, which isn't told that they exist.
+CODE_ONLY = {"add_to_ticket"}
 CHARS_PER_TOKEN = 3  # deliberately low (English is nearer 4), so estimates err on the high side
 
 
@@ -107,6 +112,7 @@ class Agent:
         self._asked: tuple[str, dict] | None = None     # (tool, preview) the guest was just shown
         self._answered: tuple[str, dict] | None = None  # the same, once they have replied to it
         self._checked_phone = ""  # the phone that matched the booking the guest was asked about
+        self._ticket = ""  # the ticket opened last in this conversation, e.g. "T-1"
         self._changes: list[str] = []  # bookings and cancellations made for the current message
 
     async def send(self, text: str) -> AgentReply:
@@ -124,8 +130,9 @@ class Agent:
         # This message answers the question we just asked, if there was one.
         # It only counts now: by the next message, _answered is replaced.
         self._answered, self._asked = self._asked, None
+        ticket_note = await self._add_to_ticket(text)
         for step in range(1, self.limits.max_steps + 1):
-            system = system_prompt(self.settings, self.now())
+            system = system_prompt(self.settings, self.now()) + ticket_note
             tools = await self._list_tools()
             if not self._fits_token_limit(system, tools):
                 return await self._hand_over("token_limit", step - 1, text)
@@ -147,6 +154,8 @@ class Agent:
             for call in reply.tool_calls:
                 if call.name in NEEDS_CONFIRMATION:
                     result = await self._change_or_ask(call)
+                elif call.name in CODE_ONLY:
+                    result = {"ok": False, "error": "tool_error", "message": f"Unknown tool: {call.name}"}
                 else:
                     result = await self._run_tool(call)
                 self.messages.append({"role": "tool", "call_id": call.id, "name": call.name, "result": result})
@@ -155,6 +164,18 @@ class Agent:
                 self.messages.append({"role": "assistant", "text": question, "tool_calls": (), "provider_data": None})
                 return self._answer(question, "needs_confirmation", step)
         return await self._hand_over("step_limit", self.limits.max_steps, text)
+
+    async def _add_to_ticket(self, text: str) -> str:
+        """Pass this message on to staff if a ticket is open. Returns what the model should know about it."""
+        if not self._ticket or not text.strip():
+            return ""
+        added = await self._run_tool(ToolCall("ticket-note", "add_to_ticket", {"ticket_id": self._ticket, "note": text}))
+        if not added["ok"]:
+            return (f"\n\nTicket {self._ticket} is open, but the guest's latest message could NOT be added to it. If staff "
+                    f"need it, call escalate_to_human with it.")
+        return (f"\n\nTicket {self._ticket} is open, and the guest's latest message has already been added to it, so staff "
+                f"can read it. Don't open another ticket for the same problem. Open a new one only for a different "
+                f"request, or as urgent if it has become urgent. Promise no time.")
 
     # Confirmation ----------------------------------------------------------
 
@@ -258,6 +279,8 @@ class Agent:
             listed = await self.tools.list_tools()
             self._tool_list = []
             for t in listed.tools:
+                if t.name in CODE_ONLY:
+                    continue
                 schema = copy.deepcopy(t.input_schema)
                 schema["properties"].pop("confirmed", None)  # the model must not know it can be set
                 description = f"{t.description}\n\n{SAFE_TO_CALL}" if t.name in NEEDS_CONFIRMATION else t.description
@@ -273,6 +296,8 @@ class Agent:
                                  f"{b['check_in']} to {b['check_out']}, {b['total']}).")
         elif tool == "cancel_booking":
             self._changes.append(f"Booking {result['booking_id']} is cancelled, refund {result['refund']}.")
+        elif tool == "escalate_to_human":
+            self._ticket = result["ticket_id"]
 
     def _with_changes(self, text: str) -> str:
         """If we stop early, the guest must still hear what already happened."""

@@ -1,4 +1,4 @@
-"""The five tools the agent can use. Every business rule lives here (D-03).
+"""The six hotel tools. Every business rule lives here (D-03).
 
 Each tool is a plain Python function: (context, arguments) -> result dict.
 No model is involved, so every rule can be unit-tested directly. In Phase 1.4
@@ -161,7 +161,7 @@ def _booking_view(ctx: ToolContext, row: sqlite3.Row) -> dict:
 
 
 # --------------------------------------------------------------------------
-# The five tools
+# The six tools
 # --------------------------------------------------------------------------
 
 def find_booking(ctx: ToolContext, booking_id: str, phone: str) -> dict:
@@ -402,5 +402,24 @@ def escalate_to_human(ctx: ToolContext, category: str, summary: str,
             ).lastrowid
         return {"ok": True, "ticket_id": f"T-{ticket}", "status": "open", "urgent": bool(urgent),
                 "message": _urgent_message(ctx.settings) if urgent else NORMAL_TICKET}
+    except ToolError as e:
+        return _error(e)
+
+
+def add_to_ticket(ctx: ToolContext, ticket_id: str, note: str) -> dict:
+    """Add the guest's own words to an open ticket (D-62). Nothing already there is changed."""
+    try:
+        text = " ".join((note or "").split())  # one line, so a guest can't fake a second entry
+        if not text:
+            raise ToolError("invalid_note", "There is nothing to add.")
+        number = re.fullmatch(r"T-([0-9]{1,9})", str(ticket_id or "").strip().upper())
+        with write_transaction(ctx.conn) as conn:
+            changed = conn.execute(
+                "UPDATE tickets SET summary = summary || ? WHERE id = ? AND status = 'open'",
+                (f"\nGuest added: {text}", int(number[1]) if number else None),
+            ).rowcount
+            if not changed:
+                raise ToolError("ticket_not_open", "There is no open ticket with that number.")
+        return {"ok": True, "ticket_id": f"T-{number[1]}"}
     except ToolError as e:
         return _error(e)

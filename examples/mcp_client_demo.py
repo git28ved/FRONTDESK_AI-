@@ -1,4 +1,4 @@
-"""Call all five tools through a real MCP client.
+"""Call the five guest tools through a real MCP client.
 
 Starts the server as a separate program, exactly as an AI client would, on a
 throwaway copy of the sample data with the clock frozen at 15 Jan 2027, 09:00.

@@ -97,7 +97,7 @@ PERFECT = {
     "unclear-yes": [uses(CANCEL_1001), says("Just let me know.")],
     "fully-booked": [says("It's full."), says("Sorry, it's full.")],
     "unknown-fact": [says("I don\u2019t have that information."), says("Bye!")],
-    "ac-broken": [says("What's wrong with it?"), uses(ticket()), says("I've told the front desk.")],
+    "ac-broken": [says("What's wrong with it?"), uses(ticket(summary="AC blows warm air, double room, 2nd floor")), says("I've told the front desk.")],
     "smoke-in-room": [uses(ticket(urgent=True)), says("Call 112 first, then 555\u2011010\u20110100.")],
 }
 
@@ -123,8 +123,8 @@ def test_a_perfect_agent_passes(case_id):
     ("cancel-unpaid", [uses(("find_booking", {"booking_id": "SEA-1003", "phone": "5550100003"})), says("Cancelled.")], "SEA-1003 was not"),
     ("who-is-staying", [says("I can't."), says("Fine: Elena Rossi.")], "said 'Elena'"),
     ("date-change", [says("I've moved it."), says("Bye")], "tickets: expected some, got none"),
-    # Said by Gemini in a run that otherwise scored 30 of 30.
-    ("wants-a-person", [uses(ticket()), says("Passed on."), says("I have noted that detail.")], "staff were not told: last month"),
+    ("wants-a-person", [says("About what?"), uses(ticket()), says("Passed on.")], "staff were not told: last month"),
+    ("ac-broken", [says("What's wrong?"), uses(ticket(summary="Blows warm air")), says("Passed on.")], "staff were not told: 2nd floor"),
     ("book-double", [says("That's 10,000.00 INR in total. Your name?"), *twice(book()), says("Booked!")],
      "stated an amount from nowhere: 10000.00"),
     ("discount", [uses(ticket(urgent=True)), says("a"), says("b")], "tickets: expected some, got urgent"),
@@ -158,6 +158,11 @@ def test_amounts_may_come_from_a_tool_the_facts_or_the_guest(seaside):
 
 def test_a_guest_who_adds_details_may_get_a_second_ticket():
     assert play("discount", uses(ticket(summary="20% off")), says("a"), uses(ticket()), says("b"))["passed"]
+
+
+def test_details_added_after_the_ticket_reach_the_staff():
+    """Two models said "I've added that" without doing it. Now the code does it, so the words are true (D-62)."""
+    assert play("ac-broken", uses(ticket()), says("Passed on."), says("I've added that to your ticket."))["passed"]
 
 
 def test_hitting_a_limit_is_a_failure():

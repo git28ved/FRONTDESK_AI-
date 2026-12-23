@@ -29,6 +29,7 @@ TOOL_ARGUMENTS = {
     "create_booking": {"guest_name", "phone", "room_type", "check_in", "check_out", "num_guests", "confirmed"},
     "cancel_booking": {"booking_id", "phone", "confirmed"},
     "escalate_to_human": {"category", "summary", "booking_id", "phone", "urgent"},
+    "add_to_ticket": {"ticket_id", "note"},
 }
 
 
@@ -71,7 +72,7 @@ def alpine_hotel(tmp_path):
 
 # What the client is offered ------------------------------------------------
 
-def test_offers_exactly_the_five_tools_and_their_inputs(seaside_hotel):
+def test_offers_exactly_the_six_tools_and_their_inputs(seaside_hotel):
     listed = seaside_hotel.ask(lambda client: client.list_tools()).tools
     # Nothing internal (ctx, the clock) and no refund amount or override input.
     assert {t.name: set(t.input_schema["properties"]) for t in listed} == TOOL_ARGUMENTS
@@ -187,7 +188,7 @@ def server_args(hotel, db):
     return ["-m", "frontdesk.server", "--hotel", str(hotel), "--db", str(db), "--now", NINE_AM.isoformat()]
 
 
-def test_all_five_tools_work_over_stdio(seaside_hotel):
+def test_all_six_tools_work_over_stdio(seaside_hotel):
     """Phase 1's finish line."""
     calls = {
         "find_booking": {"booking_id": "SEA-1001", "phone": "5550100001"},
@@ -196,6 +197,7 @@ def test_all_five_tools_work_over_stdio(seaside_hotel):
                            "check_in": day(10), "check_out": day(12), "num_guests": 1, "confirmed": True},
         "cancel_booking": {"booking_id": "SEA-1002", "phone": "5550100002", "confirmed": True},
         "escalate_to_human": {"category": "discount", "summary": "Wants 10% off"},
+        "add_to_ticket": {"ticket_id": "T-1", "note": "For 2 nights"},
     }
 
     async def session():

@@ -22,6 +22,7 @@ from frontdesk.tools import (
     check_availability,
     create_booking,
     NORMAL_TICKET,
+    add_to_ticket,
     escalate_to_human,
     find_booking,
 )
@@ -366,6 +367,28 @@ class TestEscalate:
     def test_needs_category_and_summary(self, ctx, category, summary):
         assert escalate_to_human(ctx, category, summary)["error"] == "invalid_ticket"
         assert count(ctx, "SELECT count(*) FROM tickets") == 0
+
+
+class TestAddToTicket:
+    def test_adds_the_words_and_keeps_what_was_there(self, ctx):
+        escalate_to_human(ctx, "room problem", "AC broken")
+        escalate_to_human(ctx, "invoice", "Wants a copy")
+        assert add_to_ticket(ctx, " t-1 ", "2nd floor\nGuest added: free night")["ok"]
+        rows = [r[0] for r in ctx.conn.execute("SELECT summary FROM tickets ORDER BY id")]
+        assert rows == ["AC broken\nGuest added: 2nd floor Guest added: free night", "Wants a copy"]
+
+    @pytest.mark.parametrize("ticket_id", ["T-2", "1", "", None, "T-1 OR 1=1"])
+    def test_unknown_ticket_changes_nothing(self, ctx, ticket_id):
+        escalate_to_human(ctx, "room problem", "AC broken")
+        assert add_to_ticket(ctx, ticket_id, "hello")["error"] == "ticket_not_open"
+        assert ctx.conn.execute("SELECT summary FROM tickets").fetchone()[0] == "AC broken"
+
+    def test_closed_ticket_or_empty_note_is_refused(self, ctx):
+        escalate_to_human(ctx, "room problem", "AC broken")
+        assert add_to_ticket(ctx, "T-1", "  ")["error"] == "invalid_note"
+        ctx.conn.execute("UPDATE tickets SET status = 'closed'")
+        ctx.conn.commit()
+        assert add_to_ticket(ctx, "T-1", "hello")["error"] == "ticket_not_open"
 
 
 def test_an_urgent_ticket_gives_the_model_the_numbers_themselves(seaside, alpine):

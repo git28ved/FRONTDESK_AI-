@@ -23,7 +23,7 @@ A conversation costs about $0.002 to $0.003 at the paid prices of December 2026.
 chat page ─┐
 terminal  ─┼─▶ agent loop ──▶ model (Groq, then Gemini if Groq can't answer)
 evals     ─┘       │
-                   └──▶ MCP server: 5 tools with all the rules ──▶ SQLite
+                   └──▶ MCP server: 6 tools with all the rules ──▶ SQLite
 ```
 
 | Tool | Rule enforced in code |
@@ -33,6 +33,7 @@ evals     ─┘       │
 | `create_booking` | Never sells more rooms than exist, even when two guests book at once |
 | `cancel_booking` | The refund comes from the hotel's policy and is never paid twice |
 | `escalate_to_human` | Always allowed; opens a normal or urgent ticket for staff |
+| `add_to_ticket` | Run by code, not the model: every later guest message is added to the open ticket |
 
 Other choices worth a look:
 
@@ -52,12 +53,14 @@ cp .env.example .env            # then put your keys in .env
 python -m frontdesk.web         # chat page on http://localhost:8000
 ```
 
+The chat runs the invented Alpine Lodge. For the other hotel, add `--hotel hotels/seaside_inn.toml`. The evals use Seaside Inn.
+
 | Command | What it does |
 | --- | --- |
 | `python -m frontdesk.chat` | Chat in the terminal |
 | `pytest` | All tests, without any API key |
 | `python -m frontdesk.evals` | Score the first 10 conversations on the real model |
-| `python examples/mcp_client_demo.py` | Call the five tools as an MCP client |
+| `python examples/mcp_client_demo.py` | Call the tools as an MCP client |
 
 With Docker: `docker build -t frontdesk .`, then `docker run --rm -p 8000:8000 --env-file .env frontdesk`.
 
@@ -89,6 +92,7 @@ python -m frontdesk.evals --times 3 --cases evals/first10.toml --cases evals/nex
 | Found | Cause | Change |
 | --- | --- | --- |
 | The agent said it had opened an urgent ticket, but hadn't | Told to put the emergency number in its *first words*, it wrote a reply instead of calling the tool | Tool first, reply second |
+| Told a guest "I've added that to your ticket", but hadn't | No tool could add to a ticket, and the instruction to open a second one was often ignored | Code now adds every later message to the open ticket itself |
 | A 10 of 10 score hid invented claims ("they will send help", "refund to your original payment method") | The checks only looked at the database | Added checks for words: the same replies scored 7 of 10. Tool results now say what isn't known: 3 of 9 became 9 of 9 on the affected cases |
 | Guests had to say yes twice | The model didn't know that the first call only shows a preview, so it carefully asked first | The tool descriptions now say so |
 | A run scored 30 of 30 with a wrong price in one reply | The confirmation from code was right, but the model had quoted 10,000 instead of 10,080 | Every eval now fails if a reply states an amount that came from nowhere |

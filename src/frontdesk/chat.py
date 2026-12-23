@@ -62,7 +62,7 @@ async def chat(hotel: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Chat with the hotel agent in the terminal.")
-    parser.add_argument("--hotel", type=Path, default=Path("hotels/seaside_inn.toml"), help="hotel settings file")
+    parser.add_argument("--hotel", type=Path, default=Path("hotels/alpine_lodge.toml"), help="hotel settings file")
     args = parser.parse_args()
     logging.basicConfig(level=logging.WARNING, format="   [%(message)s]")
     asyncio.run(chat(args.hotel))

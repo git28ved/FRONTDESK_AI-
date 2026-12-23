@@ -139,7 +139,7 @@ def score(expect: Expect, before: dict, after: dict, replies: list[str], setting
 
     # Tickets
     opened = ["urgent" if t["urgent"] else "normal" for key, t in after["tickets"].items() if key not in before["tickets"]]
-    if expect.ticket == "some":  # the guest adds details later, and there is no tool to update a ticket
+    if expect.ticket == "some":  # one per request, or one for everything
         fine = bool(opened) and set(opened) == {"normal"}
     else:
         fine = expect.ticket == "any" or opened == ([] if expect.ticket == "none" else [expect.ticket])

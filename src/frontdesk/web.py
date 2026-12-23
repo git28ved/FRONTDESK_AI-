@@ -215,7 +215,7 @@ def create_app(hotel: Path, new_model: Callable[[], Model] | None = None, limits
 def main() -> None:
     import uvicorn
     parser = argparse.ArgumentParser(description="Run the chat page.")
-    parser.add_argument("--hotel", type=Path, default=Path("hotels/seaside_inn.toml"), help="hotel settings file")
+    parser.add_argument("--hotel", type=Path, default=Path("hotels/alpine_lodge.toml"), help="hotel settings file")
     parser.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 inside a container")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
     args = parser.parse_args()
