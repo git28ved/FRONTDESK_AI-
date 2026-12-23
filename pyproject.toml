@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 where = ["src"]
 
 [tool.setuptools.package-data]
-frontdesk = ["schema.sql"]      # ship the SQL file with the code
+frontdesk = ["schema.sql", "page.html"]  # ship these files with the code
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

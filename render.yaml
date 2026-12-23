@@ -1,0 +1,15 @@
+# Lets Render (render.com) set up the demo from this repository, on its free plan.
+# The keys are typed into Render's own page and never stored here.
+services:
+  - type: web
+    name: frontdesk-ai
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLIENT_IP_HEADER     # set by the proxy in front of Render, so visitors can't fake it
+        value: CF-Connecting-IP

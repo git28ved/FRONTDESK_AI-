@@ -20,7 +20,7 @@ late_charge_nights = 1          # otherwise this many nights are kept
 
 [escalation]
 # Requests the agent must never handle itself; they go to the front desk.
-staff_only = ["date change", "group booking", "discount", "complaint"]
+staff_only = ["date change", "group booking (more than one room)", "discount", "complaint"]
 
 # What the agent may tell guests about the hotel. It is told never to guess
 # anything that isn't here. Add or remove lines freely; the topic names are up to you.

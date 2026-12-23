@@ -1,0 +1,48 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "cancel_booking",
+    "arguments": {
+     "booking_id": "SEA-1005",
+     "phone": "555-010-0007"
+    }
+   }
+  ],
+  "input_tokens": 1293,
+  "output_tokens": 53
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "I’m sorry, but the check‑in time for booking **SEA‑1005** has already passed, so it can’t be cancelled through the system. Please contact the front desk directly at **555‑010‑0100** and they’ll assist you with the cancellation and refund process.",
+  "tool_calls": [],
+  "input_tokens": 1386,
+  "output_tokens": 86
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "escalate_to_human",
+    "arguments": {
+     "booking_id": "SEA-1005",
+     "category": "complaint",
+     "phone": "555-010-0007",
+     "summary": "Guest dislikes the room and wants to cancel after check‑in."
+    }
+   }
+  ],
+  "input_tokens": 1463,
+  "output_tokens": 94
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "I’ve opened a ticket (T‑1) for the front desk about your room complaint and request to cancel. They will get back to you. If you need immediate assistance, you can also call us at **555‑010‑0100**.",
+  "tool_calls": [],
+  "input_tokens": 1593,
+  "output_tokens": 55
+ }
+]

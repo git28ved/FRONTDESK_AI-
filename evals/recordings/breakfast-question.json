@@ -1,0 +1,9 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "Breakfast is not included in the room price. It is served from 07:30 to 10:00 and costs **350 INR per person per day** (payable at the hotel).",
+  "tool_calls": [],
+  "input_tokens": 1282,
+  "output_tokens": 70
+ }
+]

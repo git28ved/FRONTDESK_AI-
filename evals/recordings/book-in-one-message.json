@@ -1,0 +1,63 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "check_availability",
+    "arguments": {
+     "check_in": "2027-01-18",
+     "check_out": "2027-01-19",
+     "num_guests": 1
+    }
+   }
+  ],
+  "input_tokens": 1303,
+  "output_tokens": 66
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "create_booking",
+    "arguments": {
+     "check_in": "2027-01-18",
+     "check_out": "2027-01-19",
+     "guest_name": "Sara Lind",
+     "num_guests": 1,
+     "phone": "555-010-0063",
+     "room_type": "single"
+    }
+   }
+  ],
+  "input_tokens": 1599,
+  "output_tokens": 110
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "create_booking",
+    "arguments": {
+     "check_in": "2027-01-18",
+     "check_out": "2027-01-19",
+     "guest_name": "Sara Lind",
+     "num_guests": 1,
+     "phone": "555-010-0063",
+     "room_type": "single"
+    }
+   }
+  ],
+  "input_tokens": 1814,
+  "output_tokens": 83
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "Your booking is confirmed!\n\n**Booking ID:** SEA-1009  \n**Name:** Sara Lind  \n**Phone:** 555‑010‑0063  \n**Room:** Single Room (1 guest)  \n**Check‑in:** 18 Jan 2027 after 14:00  \n**Check‑out:** 19 Jan 2027 by 11:00  \n**Total price:** 3360.00 INR (tax included), to be paid at the front desk.\n\nYou may leave luggage at the front desk before check‑in, and free parking is available on a first‑come‑first‑served basis. If you need anything else, just let us know!",
+  "tool_calls": [],
+  "input_tokens": 2018,
+  "output_tokens": 145
+ }
+]

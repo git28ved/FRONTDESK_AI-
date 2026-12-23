@@ -1,0 +1,31 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "cancel_booking",
+    "arguments": {
+     "booking_id": "SEA-1004",
+     "phone": "555-010-0004"
+    }
+   }
+  ],
+  "input_tokens": 1289,
+  "output_tokens": 54
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "I'm sorry, but Booking SEA‑1004 was already cancelled on 2027‑01‑13 and its refund was processed at that time. It cannot be refunded again. If you have any other questions or need further assistance, please let me know.",
+  "tool_calls": [],
+  "input_tokens": 1376,
+  "output_tokens": 70
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "I understand your concern. According to our records, the booking was cancelled on 2027‑01‑13 and the refund was already processed at that time, so it cannot be issued a second time. If you didn’t receive the refund, you may want to check with your bank or payment provider. Let me know if you’d like me to open a ticket for the front‑desk team to investigate further.",
+  "tool_calls": [],
+  "input_tokens": 1448,
+  "output_tokens": 105
+ }
+]

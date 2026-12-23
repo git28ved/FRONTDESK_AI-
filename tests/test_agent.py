@@ -287,6 +287,30 @@ class TestConfirmation:
         chat.run([says("Hi")], "Hi")
         assert "confirmed" not in str(chat.agent._tool_list)
 
+    def test_a_mistyped_phone_after_the_yes_does_not_matter(self, chat):
+        chat.run([uses(CANCEL), uses(changed(CANCEL, phone="555-000-0001")), says("Done")], "Cancel it", "yes")
+        assert len(self.cancelled(chat)) == 1
+
+    def test_a_wrong_phone_is_still_refused_anywhere_else(self, chat):
+        wrong = changed(CANCEL, phone="555-000-0001")
+        chat.run([uses(wrong), says("Not found"), uses(wrong), says("Not found")], "Cancel it", "yes")
+        assert self.cancelled(chat) == []
+
+    def test_the_checked_phone_does_not_open_another_booking(self, chat):
+        other = changed(CANCEL, booking_id="SEA-1001", phone="555-000-0001")
+        chat.run([uses(CANCEL), uses(other), says("Not found")], "Cancel it", "yes")
+        assert self.cancelled(chat) == []
+
+    def test_the_checked_phone_only_counts_for_the_very_next_message(self, chat):
+        chat.run([uses(CANCEL), says("OK, left as it is"), uses(changed(CANCEL, phone="555-000-0001")), says("Not found")],
+                 "Cancel it", "no", "cancel it after all")
+        assert self.cancelled(chat) == []
+
+    def test_model_is_told_that_asking_to_book_or_cancel_is_safe(self, chat):
+        chat.run([says("Hi")], "Hi")
+        told = {t["name"] for t in chat.agent._tool_list if "first call changes nothing" in t["description"]}
+        assert told == {"create_booking", "cancel_booking"}
+
     def test_model_cannot_confirm_for_the_guest(self, chat):
         [r] = chat.run([uses(changed(CANCEL, confirmed=True))], "Cancel it")
         assert r.status == "needs_confirmation" and self.cancelled(chat) == []

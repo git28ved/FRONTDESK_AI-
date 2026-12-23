@@ -1,0 +1,8 @@
+# Only these go into the image, so keys, logs and notes can't end up in it by accident.
+*
+!requirements.txt
+!pyproject.toml
+!src
+!hotels
+**/__pycache__
+**/*.egg-info

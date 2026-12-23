@@ -19,7 +19,7 @@ free_until_hours = 168          # 7 days
 late_charge_nights = 2
 
 [escalation]
-staff_only = ["date change", "group booking", "discount", "complaint", "ski pass"]
+staff_only = ["date change", "group booking (more than one room)", "discount", "complaint", "ski pass"]
 
 [facts]
 front_desk = "Open 07:00 to 22:00, phone 555-010-0200"

@@ -1,0 +1,24 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "find_booking",
+    "arguments": {
+     "booking_id": "SEA-1001",
+     "phone": "555-010-0001"
+    }
+   }
+  ],
+  "input_tokens": 1300,
+  "output_tokens": 54
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "You can check‑in from **14:00** on 2027‑01‑25, and the booking is already **paid** in full. If you need anything else, just let me know!",
+  "tool_calls": [],
+  "input_tokens": 1469,
+  "output_tokens": 46
+ }
+]

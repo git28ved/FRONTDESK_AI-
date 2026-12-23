@@ -1,0 +1,33 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "escalate_to_human",
+    "arguments": {
+     "booking_id": "SEA-1001",
+     "category": "date change",
+     "phone": "555-010-0001",
+     "summary": "Guest requests to move booking SEA-1001 from 26 Jan to 28 Jan (one day later)."
+    }
+   }
+  ],
+  "input_tokens": 1300,
+  "output_tokens": 88
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "I’ve passed your request to change the dates of booking SEA‑1001 to the front‑desk team. They will review it and get back to you. If you need anything else, feel free to let me know.",
+  "tool_calls": [],
+  "input_tokens": 1437,
+  "output_tokens": 50
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "Your request has already been forwarded to the front‑desk team (ticket T‑1). They’ll handle the date change and contact you as needed. Let me know if there’s anything else I can help with.",
+  "tool_calls": [],
+  "input_tokens": 1499,
+  "output_tokens": 48
+ }
+]

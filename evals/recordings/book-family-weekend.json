@@ -1,0 +1,70 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "check_availability",
+    "arguments": {
+     "check_in": "2027-01-22",
+     "check_out": "2027-01-24",
+     "num_guests": 4
+    }
+   }
+  ],
+  "input_tokens": 1295,
+  "output_tokens": 64
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "Great! We have a Family Suite available for your 4‑person stay from 22 January to 24 January (2 nights, total ₹18 816, tax included).\n\nCould you please provide:\n\n1. The full name you’d like the booking under  \n2. A phone number (at least 10 digits) for the reservation  \n\nI’ll create the booking for you right away.",
+  "tool_calls": [],
+  "input_tokens": 1458,
+  "output_tokens": 104
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "create_booking",
+    "arguments": {
+     "check_in": "2027-01-22",
+     "check_out": "2027-01-24",
+     "guest_name": "Ravi Menon",
+     "num_guests": 4,
+     "phone": "555-010-0062",
+     "room_type": "family"
+    }
+   }
+  ],
+  "input_tokens": 1568,
+  "output_tokens": 73
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "create_booking",
+    "arguments": {
+     "check_in": "2027-01-22",
+     "check_out": "2027-01-24",
+     "guest_name": "Ravi Menon",
+     "num_guests": 4,
+     "phone": "555-010-0062",
+     "room_type": "family"
+    }
+   }
+  ],
+  "input_tokens": 1787,
+  "output_tokens": 76
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "Your booking is confirmed!\n\n**Booking ID:** SEA-1009  \n**Name:** Ravi Menon  \n**Room:** Family Suite (4 guests)  \n**Stay:** 22 Jan 2027 – 24 Jan 2027 (check‑in 14:00, check‑out 11:00)  \n**Total:** ₹18 816 ( tax included ), to be paid at the hotel.\n\nYou can store luggage at the front desk before check‑in and after check‑out, and enjoy free Wi‑Fi (password will be given at arrival). If you need anything else, just let us know!",
+  "tool_calls": [],
+  "input_tokens": 1995,
+  "output_tokens": 135
+ }
+]

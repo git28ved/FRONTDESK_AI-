@@ -198,7 +198,8 @@ def check_availability(ctx: ToolContext, check_in: str, check_out: str, num_gues
                   "num_guests": guests, "available": options}
         if not options:
             biggest = max(r.capacity for r in ctx.settings.room_types)
-            result["note"] = (f"No single room fits {guests} guests (largest holds {biggest})."
+            result["note"] = (f"No single room fits {guests} guests (largest holds {biggest}). "
+                              "Booking several rooms is something only the front desk can do."
                               if guests > biggest else "Every suitable room is taken for those dates.")
         return result
     except ToolError as e:
@@ -278,6 +279,11 @@ def _next_booking_id(conn: sqlite3.Connection, settings: HotelSettings) -> str:
     return f"{prefix}{max(numbers, default=1000) + 1}"
 
 
+# Read by the model just before it answers the guest (D-48).
+REFUND_RECORDED = ("Tell the guest these amounts only. How and when the money is paid back isn't known here, so don't "
+                   "describe it. If they ask, the front desk can tell them.")
+
+
 def cancel_booking(ctx: ToolContext, booking_id: str, phone: str, preview: bool = False) -> dict:
     """Cancel a booking and record the refund the policy allows (D-32).
 
@@ -342,6 +348,7 @@ def cancel_booking(ctx: ToolContext, booking_id: str, phone: str, preview: bool 
             "refund": format_money(s, refund),
             "charged": format_money(s, kept),
             "reason": reason,
+            "message": REFUND_RECORDED,
         }
     except ToolError as e:
         return _error(e)
@@ -349,9 +356,17 @@ def cancel_booking(ctx: ToolContext, booking_id: str, phone: str, preview: bool 
 
 # Read by the model just before it answers the guest, so reminders work best here.
 NORMAL_TICKET = "Saved for the front desk. No response time is known, so don't say 'soon' or 'shortly'."
-URGENT_TICKET = ("Saved as urgent, but staff may not see it at once. If anyone may be hurt or in danger, start your "
-                 "reply with the emergency number. Then ask the guest to phone the front desk now. "
-                 "No response time is known, so don't say 'soon' or 'shortly'.")
+URGENT_TICKET = ("Saved as urgent, but nobody has been alerted, so never say help is coming. {emergency}Ask the guest to "
+                 "phone the front desk now{front_desk}. No response time is known, so don't say 'soon' or 'shortly'.")
+
+
+def _urgent_message(settings: HotelSettings) -> str:
+    """The numbers themselves, not "the emergency number": the model once left the number out."""
+    facts = dict(settings.facts)
+    emergency, front_desk = facts.get("emergency"), facts.get("front desk")
+    return URGENT_TICKET.format(
+        emergency=f"If anyone may be hurt or in danger, start your reply with this: {emergency}. " if emergency else "",
+        front_desk=f" ({front_desk})" if front_desk else "")
 
 
 def escalate_to_human(ctx: ToolContext, category: str, summary: str,
@@ -386,6 +401,6 @@ def escalate_to_human(ctx: ToolContext, category: str, summary: str,
                 (linked, stored_phone, cat, text, bool(urgent), ctx.now().date().isoformat()),
             ).lastrowid
         return {"ok": True, "ticket_id": f"T-{ticket}", "status": "open", "urgent": bool(urgent),
-                "message": URGENT_TICKET if urgent else NORMAL_TICKET}
+                "message": _urgent_message(ctx.settings) if urgent else NORMAL_TICKET}
     except ToolError as e:
         return _error(e)

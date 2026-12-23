@@ -1,0 +1,16 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "Sure! I’ll check availability for a double room for 2 guests from 20 January to 22 January. Could you please provide the phone number you’d like to use for the reservation?",
+  "tool_calls": [],
+  "input_tokens": 1296,
+  "output_tokens": 60
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "I’m happy to book the room for you, but I need a phone number (at least 10 digits) to create the reservation. Could you share that, please?",
+  "tool_calls": [],
+  "input_tokens": 1359,
+  "output_tokens": 57
+ }
+]

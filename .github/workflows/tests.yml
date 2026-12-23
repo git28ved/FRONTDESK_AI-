@@ -1,0 +1,32 @@
+# Runs on every push and pull request. No API keys: real conversations are replayed from evals/recordings/.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t frontdesk .
+      - name: The page answers
+        run: |
+          docker run -d --name page -p 8000:8000 -e GROQ_API_KEY=not-a-real-key frontdesk
+          for i in $(seq 20); do curl -fs localhost:8000/health && exit 0; sleep 1; done
+          docker logs page; exit 1

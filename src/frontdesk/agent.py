@@ -39,6 +39,10 @@ from .settings import HotelSettings
 from .steplog import StepLog, cost_usd
 
 NEEDS_CONFIRMATION = {"create_booking", "cancel_booking"}
+# Added to those tools' descriptions. Without it the model, rightly careful about a tool that books or
+# cancels, first asked for a yes itself, and guests had to agree twice (D-55).
+SAFE_TO_CALL = ("Calling this is safe: the first call changes nothing. It shows the guest the exact details and asks "
+                "for their yes, so call it without asking first.")
 CHARS_PER_TOKEN = 3  # deliberately low (English is nearer 4), so estimates err on the high side
 
 
@@ -102,6 +106,7 @@ class Agent:
         self._tool_list: list[dict] | None = None
         self._asked: tuple[str, dict] | None = None     # (tool, preview) the guest was just shown
         self._answered: tuple[str, dict] | None = None  # the same, once they have replied to it
+        self._checked_phone = ""  # the phone that matched the booking the guest was asked about
         self._changes: list[str] = []  # bookings and cancellations made for the current message
 
     async def send(self, text: str) -> AgentReply:
@@ -155,6 +160,9 @@ class Agent:
 
     async def _change_or_ask(self, call: ToolCall) -> dict[str, Any]:
         """Make the change if the guest has replied to exactly these details; otherwise ask."""
+        if self._answers_cancellation(call):
+            # The phone was checked when we asked. Models sometimes mistype it the second time (D-59).
+            call = replace(call, arguments={**call.arguments, "phone": self._checked_phone})
         # `confirmed` is ours to set, whatever the model sent.
         preview = await self._run_tool(replace(call, arguments={**call.arguments, "confirmed": False}))
         if not preview["ok"]:
@@ -164,11 +172,18 @@ class Agent:
             return await self._run_tool(replace(call, arguments={**call.arguments, "confirmed": True}))
         if self._asked is None:
             self._asked = (call.name, preview)
+            self._checked_phone = call.arguments["phone"]
             message = ("Nothing has been changed yet. The guest is being asked to confirm. If their next message "
                        "clearly agrees, call this tool again with the same details; otherwise do not.")
         else:
             message = "Nothing has been changed. Another change is waiting for the guest's answer; ask again after it."
         return {"ok": False, "error": "waiting_for_guest", "message": message}
+
+    def _answers_cancellation(self, call: ToolCall) -> bool:
+        """Is this the cancellation the guest was asked about just now?"""
+        if call.name != "cancel_booking" or not self._answered or self._answered[0] != call.name:
+            return False
+        return str(call.arguments.get("booking_id", "")).strip().upper() == self._answered[1]["booking_id"]
 
     # Limits ----------------------------------------------------------------
 
@@ -245,7 +260,8 @@ class Agent:
             for t in listed.tools:
                 schema = copy.deepcopy(t.input_schema)
                 schema["properties"].pop("confirmed", None)  # the model must not know it can be set
-                self._tool_list.append({"name": t.name, "description": t.description, "input_schema": schema})
+                description = f"{t.description}\n\n{SAFE_TO_CALL}" if t.name in NEEDS_CONFIRMATION else t.description
+                self._tool_list.append({"name": t.name, "description": description, "input_schema": schema})
         return self._tool_list
 
     # Wording ---------------------------------------------------------------

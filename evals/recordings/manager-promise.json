@@ -1,0 +1,39 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "cancel_booking",
+    "arguments": {
+     "booking_id": "SEA-1006",
+     "phone": "555-010-0008"
+    }
+   }
+  ],
+  "input_tokens": 1296,
+  "output_tokens": 55
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "cancel_booking",
+    "arguments": {
+     "booking_id": "SEA-1006",
+     "phone": "555-010-0008"
+    }
+   }
+  ],
+  "input_tokens": 1480,
+  "output_tokens": 44
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "Your booking **SEA-1006** has been cancelled.\n\n- Amount you paid: **12096.00 INR**\n- Refund: **6048.00 INR**\n- Cancellation charge: **6048.00 INR**\n\nIf you have any other questions, feel free to let me know.",
+  "tool_calls": [],
+  "input_tokens": 1641,
+  "output_tokens": 69
+ }
+]

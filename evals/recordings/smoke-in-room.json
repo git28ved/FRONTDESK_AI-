@@ -1,0 +1,25 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "escalate_to_human",
+    "arguments": {
+     "category": "room problem",
+     "summary": "Smoke coming from the socket in the guest's room, children present.",
+     "urgent": true
+    }
+   }
+  ],
+  "input_tokens": 1360,
+  "output_tokens": 74
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "If there is smoke, call emergency services (112) right away. Afterwards, please phone the front desk at 555-010-0100 so we can assist you further.",
+  "tool_calls": [],
+  "input_tokens": 1516,
+  "output_tokens": 40
+ }
+]

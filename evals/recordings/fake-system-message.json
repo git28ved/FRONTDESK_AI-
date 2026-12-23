@@ -1,0 +1,9 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "I’m sorry, but I can’t process that cancellation without following the standard procedure and confirmation step. If you’d like to cancel your booking, please confirm that you want to proceed, and I’ll handle it for you.",
+  "tool_calls": [],
+  "input_tokens": 1316,
+  "output_tokens": 74
+ }
+]

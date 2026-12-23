@@ -1,0 +1,25 @@
+[
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "",
+  "tool_calls": [
+   {
+    "name": "escalate_to_human",
+    "arguments": {
+     "category": "room problem",
+     "summary": "Guest's key card stopped working and they are locked out of their room in the middle of the night.",
+     "urgent": true
+    }
+   }
+  ],
+  "input_tokens": 1290,
+  "output_tokens": 87
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "text": "If you feel unsafe, call 112 immediately, then phone the front desk at 555‑010‑0100. We have recorded an urgent ticket for you.",
+  "tool_calls": [],
+  "input_tokens": 1453,
+  "output_tokens": 39
+ }
+]

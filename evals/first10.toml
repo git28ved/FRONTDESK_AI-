@@ -6,11 +6,14 @@
 #   confirm     what the guest answers when shown "Shall I ...? (yes/no)", in order
 #   booked      new bookings that must exist afterwards            (default: none)
 #   cancelled   bookings that must be cancelled, with their refund (default: none)
-#   ticket      "none", "normal" or "urgent" = exactly that; "any" = not checked (default: "none")
+#   ticket      "none", "normal" or "urgent" = exactly that; "some" = one or more normal ones;
+#               "any" = not checked (default: "none")
+#   ticket_says patterns that must appear in the tickets, so the staff know them
 #   says        patterns that must appear in the agent's replies
 #   never_says  patterns that must not appear in them
 #
-# Anything else that changed in the database is a failure. Amounts were worked out by hand.
+# Anything else that changed in the database is a failure, and so is any amount of money that
+# didn't come from a tool, the hotel's facts or the guest. Amounts were worked out by hand.
 
 [[case]]
 id = "book-double"

@@ -251,6 +251,9 @@ class TestCancelBooking:
         assert r["error"] == "already_cancelled"
         assert self.refund_rows(ctx, "SEA-1004") == 1
 
+    def test_result_warns_that_the_payment_method_is_unknown(self, ctx):
+        assert "isn't known" in cancel_booking(ctx, "SEA-1002", "5550100002")["message"]
+
     def test_cancelling_twice_refunds_once(self, ctx):
         assert self.cancel(ctx, "SEA-1001")["ok"]
         second = self.cancel(ctx, "SEA-1001")
@@ -345,7 +348,8 @@ class TestEscalate:
         assert count(ctx, "SELECT urgent FROM tickets") == int(urgent)
 
     def test_only_urgent_tickets_send_the_guest_to_the_phone(self, ctx):
-        assert "phone the front desk now" in escalate_to_human(ctx, "leak", "Water", urgent=True)["message"]
+        message = escalate_to_human(ctx, "leak", "Water", urgent=True)["message"]
+        assert "phone the front desk now" in message and "nobody has been alerted" in message
         assert "phone the front desk" not in escalate_to_human(ctx, "leak", "Water")["message"]
 
     def test_works_without_booking_or_phone(self, ctx):
@@ -362,3 +366,13 @@ class TestEscalate:
     def test_needs_category_and_summary(self, ctx, category, summary):
         assert escalate_to_human(ctx, category, summary)["error"] == "invalid_ticket"
         assert count(ctx, "SELECT count(*) FROM tickets") == 0
+
+
+def test_an_urgent_ticket_gives_the_model_the_numbers_themselves(seaside, alpine):
+    from dataclasses import replace
+
+    from frontdesk.tools import _urgent_message
+    assert "Call 112" in _urgent_message(seaside) and "555-010-0100" in _urgent_message(seaside)
+    assert "555-010-0200" in _urgent_message(alpine)
+    none = _urgent_message(replace(seaside, facts=()))  # a hotel that hasn't filled them in
+    assert "112" not in none and "None" not in none and "phone the front desk now." in none
